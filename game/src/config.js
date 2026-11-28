@@ -120,9 +120,15 @@ export const OBSTACLES = {
 
 export const PICKUPS = {
   corn: { size: 30, points: 10 },
+  /** A golden corn: still corn (same combo, same pushback on the farmer) —
+   *  only the points are richer, so it can never change the difficulty. */
+  goldenCorn: { size: 30, points: 50 },
   feather: { size: 30, points: 50 },
   pie: { size: 34, points: 25 },
 };
+
+/** How often a corn row carries a golden corn: about 1 row in 8. */
+export const GOLDEN_CORN_CHANCE = 0.125;
 
 export const SCORE = {
   perMetre: 2,
@@ -184,6 +190,8 @@ export const PALETTE = {
   farmerOveralls: '#2f4d6d',
   farmerSkin: '#e8b98a',
   corn: '#f2c94c',
+  gold: '#ffd94a',
+  goldBright: '#fff3b0',
   feather: '#ffd94a',
   pie: '#d98a3d',
   panel: 'rgba(32, 20, 12, 0.92)',

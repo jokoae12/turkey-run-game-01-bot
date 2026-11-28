@@ -11,7 +11,7 @@ import { createRandom } from './random.js';
 import { createAudio } from './audio.js';
 import {
   createWorld, EVENT_COMBO_UP, EVENT_CORN, EVENT_DASH, EVENT_DOUBLE_JUMP, EVENT_FEATHER,
-  EVENT_FINALE, EVENT_FOUND, EVENT_HIDE, EVENT_HIT, EVENT_JUMP, EVENT_KNIFE,
+  EVENT_FINALE, EVENT_FOUND, EVENT_GOLDEN_CORN, EVENT_HIDE, EVENT_HIT, EVENT_JUMP, EVENT_KNIFE,
   EVENT_OVER, EVENT_PIE, EVENT_SHOUT, EVENT_WIN,
 } from './world.js';
 import {
@@ -114,7 +114,8 @@ function runGame() {
   function playEvents(events) {
     if (events & EVENT_JUMP) audio.jump();
     if (events & EVENT_DOUBLE_JUMP) audio.doubleJump();
-    if (events & EVENT_CORN) audio.pickup();
+    if (events & EVENT_GOLDEN_CORN) audio.golden();
+    else if (events & EVENT_CORN) audio.pickup();
     if (events & EVENT_COMBO_UP) audio.comboUp();
     if (events & EVENT_FEATHER) audio.feather();
     if (events & EVENT_PIE) audio.pickup();

@@ -492,6 +492,16 @@ export function createRenderer(canvas) {
     // Searching, he stands still and looks left and right for the turkey.
     const legSwing = searching ? 0 : Math.sin(phase) * 13;
     const look = searching ? Math.sin(state.time * 5) * 7 : 0;
+    // Closing in, he glows red-hot: the chase is nearly over.
+    if (state.farmerMode === 'chase' && threat > 0.55) {
+      const glow = context.createRadialGradient(x + 36, feet - 90, 10, x + 36, feet - 90, 115);
+      glow.addColorStop(0, 'rgba(255, 60, 40, 0.38)');
+      glow.addColorStop(1, 'rgba(255, 60, 40, 0)');
+      context.fillStyle = glow;
+      context.beginPath();
+      context.arc(x + 36, feet - 90, 115, 0, Math.PI * 2);
+      context.fill();
+    }
     // Legs.
     context.strokeStyle = '#2f3a4a';
     context.lineWidth = 7;
@@ -552,6 +562,18 @@ export function createRenderer(canvas) {
       text('!', x + 36, feet - 178, 34, PALETTE.danger, 'center', 'bold');
     }
     if (searching) {
+      // His flashlight sweeps the farm, looking for the hidden turkey.
+      const sweep = Math.sin(state.time * 3) * 70;
+      context.save();
+      context.globalAlpha = 0.16;
+      context.fillStyle = '#ffe9a8';
+      context.beginPath();
+      context.moveTo(x + 36 + look, feet - 134);
+      context.lineTo(x + 330, feet - 134 + sweep - 62);
+      context.lineTo(x + 330, feet - 134 + sweep + 62);
+      context.closePath();
+      context.fill();
+      context.restore();
       text('?', x + 36, feet - 182, 34, PALETTE.corn, 'center', 'bold');
     }
   }
@@ -929,6 +951,45 @@ export function createRenderer(canvas) {
         context.lineTo(x + i * 5, y + 12);
         context.stroke();
       }
+    } else if (item.type === 'goldenCorn') {
+      // The same cob as corn, but gold, glowing and impossible to miss.
+      context.fillStyle = '#5d8a3c';
+      context.beginPath();
+      context.moveTo(x - 10, y + 4);
+      context.lineTo(x - 18, y + 16);
+      context.lineTo(x - 4, y + 12);
+      context.closePath();
+      context.fill();
+      context.beginPath();
+      context.moveTo(x + 10, y + 4);
+      context.lineTo(x + 18, y + 16);
+      context.lineTo(x + 4, y + 12);
+      context.closePath();
+      context.fill();
+      context.fillStyle = PALETTE.gold;
+      context.beginPath();
+      context.ellipse(x, y, 11, 15, 0, 0, Math.PI * 2);
+      context.fill();
+      context.strokeStyle = PALETTE.goldBright;
+      context.lineWidth = 2;
+      context.beginPath();
+      context.ellipse(x, y, 6, 9, 0, 0, Math.PI * 2);
+      context.stroke();
+      // A sparkle at the cob's corner.
+      const tw = 0.6 + Math.sin(item.bob * 2) * 0.4;
+      context.fillStyle = `rgba(255, 243, 176, ${tw})`;
+      context.beginPath();
+      context.moveTo(x + 14, y - 14);
+      context.lineTo(x + 17, y - 7);
+      context.lineTo(x + 24, y - 4);
+      context.lineTo(x + 17, y - 1);
+      context.lineTo(x + 14, y + 6);
+      context.lineTo(x + 11, y - 1);
+      context.lineTo(x + 4, y - 4);
+      context.lineTo(x + 11, y - 7);
+      context.closePath();
+      context.fill();
+      text('GOLD!', x, y - 26, 15, PALETTE.gold, 'center', 'bold');
     } else if (item.type === 'feather') {
       context.save();
       context.translate(x, y);
@@ -1172,9 +1233,37 @@ export function createRenderer(canvas) {
       text("A Turkey's Great Escape", FIELD.width / 2, 236, 30, PALETTE.corn, 'center', 'bold');
       text('Thanksgiving is coming. The farmer wants you on the table.', FIELD.width / 2, 286, 22, PALETTE.text, 'center');
       text('Run 1500 m from the farmyard, through the barn, out of the kitchen — and win your pardon!', FIELD.width / 2, 318, 22, PALETTE.text, 'center');
-      text('SPACE / UP  jump (x2)      DOWN  slide & hide in haystacks      SHIFT  dash', FIELD.width / 2, 370, 21, PALETTE.muted, 'center');
-      text('LEFT / RIGHT  speed      P  pause      M  mute      Grab corn to push the farmer back!', FIELD.width / 2, 402, 21, PALETTE.muted, 'center');
-      text(bestLabel(best), FIELD.width / 2, 448, 22, PALETTE.corn, 'center', 'bold');
+      // How to play: key caps in a strip, so the controls read at a glance.
+      context.fillStyle = PALETTE.panel;
+      roundRect(290, 344, 700, 82, 14);
+      context.fill();
+      context.strokeStyle = PALETTE.panelEdge;
+      context.lineWidth = 3;
+      roundRect(290, 344, 700, 82, 14);
+      context.stroke();
+      text('HOW TO PLAY', FIELD.width / 2, 370, 18, PALETTE.corn, 'center', 'bold');
+      const caps = [
+        { key: 'SPACE', w: 88, x: 330, label: 'jump x2' },
+        { key: 'DOWN', w: 88, x: 566, label: 'slide & hide' },
+        { key: 'SHIFT', w: 88, x: 806, label: 'dash' },
+      ];
+      for (const cap of caps) {
+        context.fillStyle = '#fff6e6';
+        roundRect(cap.x, 384, cap.w, 30, 8);
+        context.fill();
+        text(cap.key, cap.x + cap.w / 2, 405, 17, '#241a12', 'center', 'bold');
+        text(cap.label, cap.x + cap.w + 10, 407, 19, PALETTE.text, 'left');
+      }
+      text('LEFT / RIGHT  speed      P  pause      M  mute      Grab corn to push the farmer back!', FIELD.width / 2, 452, 21, PALETTE.muted, 'center');
+      text(bestLabel(best), FIELD.width / 2, 482, 22, PALETTE.corn, 'center', 'bold');
+      // The mascot: a big turkey bobbing at the right of the title, bright
+      // against the dimmed field behind the menu.
+      const bobY = Math.sin(state.time * 2.5) * 10;
+      context.save();
+      context.translate(580, -300 + bobY);
+      context.scale(1.5, 1.5);
+      drawTurkey(state);
+      context.restore();
       drawButton(BUTTONS.start, 'START RUN', true, 'play');
       text('or press SPACE', FIELD.width / 2, 640, 20, PALETTE.muted, 'center');
       return;

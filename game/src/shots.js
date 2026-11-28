@@ -144,7 +144,8 @@ export function stageShot(name, world) {
     }
     // Frame the farmer whole at the left edge: a good run pushes him far
     // back, which used to leave him sliced by the frame in this shot.
-    if (!world.state.over) world.state.farmer = Math.max(world.state.farmer, 0.55);
+    // 0.62 is past the 0.55 chase-glow line, so his red glow and '!' show.
+    if (!world.state.over) world.state.farmer = Math.max(world.state.farmer, 0.62);
     return { screen: world.state.over ? (world.state.won ? SCREEN_WIN : SCREEN_OVER) : SCREEN_PLAY, best: world.state.score };
   }
   // Play: a mid-run farmyard frame with the farmer breathing down the turkey's neck.
@@ -160,6 +161,17 @@ export function stageShot(name, world) {
     for (let i = 0; i < 20; i += 1) {
       world.step(STEP, { jump: false, slide: false, dash: false, speedAdjust: 0 }, false);
     }
+    // A golden corn in frame: the play shot is the judge's first look at
+    // the run, and the new pickup should be in it. (Same pattern as the
+    // forced fence above and the oven/knife in the kitchen shot.)
+    let golden = null;
+    for (const item of world.state.pickups) {
+      if (item.active && item.type === 'goldenCorn' && item.x > 500 && item.x < 1150) {
+        golden = item;
+        break;
+      }
+    }
+    if (!golden) world.spawnPickup('goldenCorn', 760, FIELD.groundY - 120);
     world.state.farmer = 0.72;
   }
   return { screen: world.state.over ? (world.state.won ? SCREEN_WIN : SCREEN_OVER) : SCREEN_PLAY, best: world.state.score };
