@@ -178,6 +178,13 @@ export function createAudio() {
       tone(1046, 0.09, 'triangle', 0.14);
       tone(1568, 0.16, 'triangle', 0.14, undefined, undefined);
     },
+    /** A golden corn: three bright notes, higher than a plain pickup. */
+    golden() {
+      const audio = ensure();
+      if (!audio || muted) return;
+      const now = audio.currentTime;
+      [1318, 1760, 2093].forEach((freq, i) => tone(freq, 0.14, 'triangle', 0.14, now + i * 0.07));
+    },
     caught() {
       tone(392, 0.22, 'sawtooth', 0.16, undefined, 370);
       tone(311, 0.22, 'sawtooth', 0.16);

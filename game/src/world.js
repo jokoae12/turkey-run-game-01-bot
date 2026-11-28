@@ -7,7 +7,7 @@
 // after createWorld returns.
 
 import {
-  COMBO, ESCAPE_METRES, FARMER, FIELD, FINALE_METRES, LIVES, OBSTACLES, PARTICLE_POOL, PICKUPS,
+  COMBO, ESCAPE_METRES, FARMER, FIELD, FINALE_METRES, GOLDEN_CORN_CHANCE, LIVES, OBSTACLES, PARTICLE_POOL, PICKUPS,
   PLAYER, POOL_SIZE, PX_PER_METRE, RUN, SCORE, STAGES,
 } from './config.js';
 
@@ -31,6 +31,8 @@ export const EVENT_KNIFE = 4096;
 export const EVENT_FINALE = 8192;
 /** The corn combo just stepped up a multiplier (x2, then x3): chime. */
 export const EVENT_COMBO_UP = 16384;
+/** A golden corn was picked up: its own bright chime. */
+export const EVENT_GOLDEN_CORN = 32768;
 
 function overlaps(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -262,6 +264,10 @@ export function createWorld(random) {
     const type = roll < 0.85 ? 'corn' : roll < 0.9 ? 'feather' : 'pie';
     const def = PICKUPS[type];
     const count = type === 'corn' ? 3 + Math.floor(random() * 3) : 1;
+    // A golden corn rides in the middle of a corn row, about 1 row in 8.
+    // The call comes from the cosmetic stream, never the spawn stream, so
+    // the row's own draws — and every spawn after it — stay exactly v4's.
+    const goldenIndex = type === 'corn' && fxRandom() < GOLDEN_CORN_CHANCE ? Math.floor(count / 2) : -1;
     // Corn rows arc over a jump; feather and pie float high, worth the leap.
     const high = type !== 'corn' && random() < 0.6;
     const baseY = high ? FIELD.groundY - 190 : FIELD.groundY - 70 - random() * 60;
@@ -269,12 +275,27 @@ export function createWorld(random) {
       const item = freePickup();
       if (!item) return;
       item.active = true;
-      item.type = type;
-      item.size = def.size;
+      item.type = i === goldenIndex ? 'goldenCorn' : type;
+      item.size = i === goldenIndex ? PICKUPS.goldenCorn.size : def.size;
       item.x = FIELD.width + 80 + i * 56;
       item.y = baseY - Math.sin((i / Math.max(1, count - 1)) * Math.PI) * (type === 'corn' ? 46 : 0);
       item.bob = random() * Math.PI * 2;
     }
+  }
+
+  /** Place one pickup by hand (the play shot stages a golden corn in
+   *  frame): no random draw, so the spawn stream never notices. */
+  function spawnPickup(type, x, y) {
+    const def = PICKUPS[type];
+    const item = freePickup();
+    if (!item || !def) return null;
+    item.active = true;
+    item.type = type;
+    item.size = def.size;
+    item.x = x;
+    item.y = y;
+    item.bob = 0;
+    return item;
   }
 
   function currentSpeed(control) {
@@ -594,22 +615,26 @@ export function createWorld(random) {
       const pickupBox = { x: item.x, y: item.y + Math.sin(item.bob) * 4, w: item.size, h: item.size };
       if (!overlaps(box, pickupBox)) continue;
       item.active = false;
-      if (item.type === 'corn') {
+      if (item.type === 'corn' || item.type === 'goldenCorn') {
         // Corn builds the combo: 5 in a row lifts the score to x2, 12 to
-        // x3. Only corn counts, and any lost life breaks the streak.
+        // x3. Only corn counts, and any lost life breaks the streak. A
+        // golden corn is the same corn — same combo, same pushback on the
+        // farmer, same burst draws — only the points are richer.
+        const golden = item.type === 'goldenCorn';
         state.comboStreak += 1;
         const mult = state.comboStreak >= COMBO.streak3 ? 3 : state.comboStreak >= COMBO.streak2 ? 2 : 1;
         if (mult > state.comboMult) {
           state.comboMult = mult;
           events |= EVENT_COMBO_UP;
         }
-        state.bonus += PICKUPS.corn.points * state.comboMult;
+        state.bonus += (golden ? PICKUPS.goldenCorn.points : PICKUPS.corn.points) * state.comboMult;
         const farmerBefore = state.farmer;
         state.farmer = Math.max(0, state.farmer - FARMER.cornPushback);
         // Corn that shoves a nearly-catching farmer back is a near miss.
         if (farmerBefore >= 0.92) state.shakeTimer = 0.3;
         events |= EVENT_CORN;
-        burst(item.x, item.y, '#f2c94c', 8, 140);
+        if (golden) events |= EVENT_GOLDEN_CORN;
+        burst(item.x, item.y, golden ? '#ffd94a' : '#f2c94c', 8, 140);
       } else if (item.type === 'feather') {
         state.bonus += PICKUPS.feather.points;
         state.lives = Math.min(LIVES, state.lives + 1);
@@ -680,6 +705,7 @@ export function createWorld(random) {
   return {
     state, reset, step, meters, stage,
     spawnObstacle,
+    spawnPickup,
     playerBox,
     /** Force a caught ending (used by the end screenshot when the pilot survives too long). */
     forceCaught() {
